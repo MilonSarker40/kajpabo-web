@@ -1,0 +1,1413 @@
+openapi: 3.0.3
+
+info:
+  title: KajPabo AI API
+  description: |
+    KajPabo AI - Job Portal & Freelance Marketplace API.
+
+    Test APIs directly from Swagger UI.
+  version: 1.0.0
+  contact:
+    name: KajPabo AI Development Team
+
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local Development Server
+
+tags:
+  - name: Health
+    description: Server health
+  - name: Auth
+    description: Authentication and OTP
+  - name: Profiles
+    description: User profile management
+  - name: Jobs
+    description: Job management
+  - name: Applications
+    description: Job applications
+  - name: Projects
+    description: Freelance projects
+  - name: Admin
+    description: Admin management
+  - name: Skills
+    description: Skill services marketplace
+  - name: Hire Requests
+    description: Hiring requests
+  - name: Notifications
+    description: User notifications
+  - name: Messaging
+    description: Chat and messaging
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ==========================================
+  # HEALTH
+  # ==========================================
+
+  /health:
+    servers:
+      - url: http://localhost:5000/api
+        description: Health API Server
+    get:
+      tags:
+        - Health
+      summary: Check API health
+      description: Check whether KajPabo AI API server is running.
+      security: []
+      responses:
+        "200":
+          description: API is running successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: KajPabo AI API is running
+
+  # ==========================================
+  # AUTHENTICATION
+  # ==========================================
+
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register a new user and send phone OTP
+      description: Register with full name, email, phone, role and password. A phone OTP is sent for verification.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              name: Milon Sarker
+              email: milon@example.com
+              phone: "+8801712345678"
+              role: EMPLOYEE
+              password: StrongPass123
+      responses:
+        "201":
+          description: Registration created and phone verification OTP sent
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Phone number or email already registered
+        "429":
+          description: Too many requests
+
+  /auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get the currently authenticated user
+      responses:
+        "200":
+          description: Current user details
+        "401":
+          description: Missing or invalid access token
+
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Login with email and password
+      description: Authenticate an active, phone-verified user using email and password. Returns access and refresh tokens.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: milon@example.com
+              password: StrongPass123
+      responses:
+        "200":
+          description: Login successful; access and refresh tokens returned
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Invalid email or password
+        "403":
+          description: Phone is not verified or account is inactive
+        "429":
+          description: Too many login attempts
+
+  /auth/otp/request:
+    post:
+      tags:
+        - Auth
+      summary: Resend registration phone OTP
+      description: Resend OTP only for an existing registration account whose phone is not verified.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestOtpRequest"
+            example:
+              phone: "+8801712345678"
+      responses:
+        "200":
+          description: Registration OTP sent successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          description: Too many requests
+
+  /auth/otp/verify:
+    post:
+      tags:
+        - Auth
+      summary: Verify registration phone OTP
+      description: Verify the phone number for a pending registration. On success, returns access and refresh tokens.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyOtpRequest"
+            example:
+              phone: "+8801712345678"
+              code: "123456"
+      responses:
+        "200":
+          description: OTP verified and tokens generated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          description: Maximum OTP attempts exceeded
+
+  /auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: Refresh access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: Access and refresh tokens generated
+        "401":
+          description: Invalid refresh token
+
+  /auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Logout and revoke refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: Logged out successfully
+
+  # ==========================================
+  # PROFILES
+  # ==========================================
+
+  /profiles/me:
+    get:
+      tags:
+        - Profiles
+      summary: Get my profile
+      responses:
+        "200":
+          description: Profile details
+
+    patch:
+      tags:
+        - Profiles
+      summary: Update my profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileRequest"
+      responses:
+        "200":
+          description: Profile updated
+
+  /profiles/me/progress:
+    patch:
+      tags:
+        - Profiles
+      summary: Update profile completion progress
+      responses:
+        "200":
+          description: Progress updated
+
+  # ==========================================
+  # JOBS
+  # ==========================================
+
+  /jobs:
+    get:
+      tags:
+        - Jobs
+      summary: Get published jobs
+      security: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: district
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Jobs list
+
+    post:
+      tags:
+        - Jobs
+      summary: Create job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+      responses:
+        "201":
+          description: Job created
+
+  /jobs/mine/list:
+    get:
+      tags:
+        - Jobs
+      summary: Get jobs created by the authenticated user
+      responses:
+        "200":
+          description: User jobs list
+        "401":
+          description: Authentication required
+
+  /jobs/{id}:
+    get:
+      tags:
+        - Jobs
+      summary: Get job details
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Job details
+
+    patch:
+      tags:
+        - Jobs
+      summary: Update job
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobRequest"
+      responses:
+        "200":
+          description: Job updated
+
+  /jobs/{id}/submit:
+    post:
+      tags:
+        - Jobs
+      summary: Submit a draft job for review
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Job submitted for review
+        "401":
+          description: Authentication required
+        "404":
+          description: Job not found
+
+  /jobs/{id}/close:
+    post:
+      tags:
+        - Jobs
+      summary: Close a job
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Job closed
+        "401":
+          description: Authentication required
+        "404":
+          description: Job not found
+
+  # ==========================================
+  # APPLICATIONS
+  # ==========================================
+
+  /applications:
+    post:
+      tags:
+        - Applications
+      summary: Apply for a job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jobId:
+                  type: string
+                  format: uuid
+                coverLetter:
+                  type: string
+              required:
+                - jobId
+      responses:
+        "201":
+          description: Application submitted
+
+  /applications/mine/list:
+    get:
+      tags:
+        - Applications
+      summary: Get my applications
+      responses:
+        "200":
+          description: Applications list
+
+  /applications/{id}/withdraw:
+    post:
+      tags:
+        - Applications
+      summary: Withdraw my job application
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Application withdrawn
+
+  /applications/job/{jobId}:
+    get:
+      tags:
+        - Applications
+      summary: Get applications for a job
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Applications list
+
+  /applications/{id}/status:
+    patch:
+      tags:
+        - Applications
+      summary: Update application status
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - REVIEWING
+                    - SHORTLISTED
+                    - ACCEPTED
+                    - REJECTED
+              required:
+                - status
+      responses:
+        "200":
+          description: Status updated
+
+  # ==========================================
+  # PROJECTS
+  # ==========================================
+
+  /projects:
+    get:
+      tags:
+        - Projects
+      summary: Get open projects
+      security: []
+      responses:
+        "200":
+          description: Projects list
+
+    post:
+      tags:
+        - Projects
+      summary: Create project
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectRequest"
+      responses:
+        "201":
+          description: Project created
+
+  /projects/mine/list:
+    get:
+      tags:
+        - Projects
+      summary: Get projects created by the authenticated user
+      responses:
+        "200":
+          description: User's projects
+
+  /projects/mine/proposals:
+    get:
+      tags:
+        - Projects
+      summary: Get proposals submitted by the authenticated user
+      responses:
+        "200":
+          description: User's proposals
+
+  /projects/{id}/submit:
+    post:
+      tags:
+        - Projects
+      summary: Submit a draft project for review
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Project submitted for review
+
+  /projects/{id}:
+    get:
+      tags:
+        - Projects
+      summary: Get project details
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Project details
+
+    patch:
+      tags:
+        - Projects
+      summary: Update project
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Project updated
+
+  /projects/{id}/proposals:
+    post:
+      tags:
+        - Projects
+      summary: Submit project proposal
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                coverLetter:
+                  type: string
+                proposedBudget:
+                  type: number
+                deliveryDays:
+                  type: integer
+              required:
+                - coverLetter
+      responses:
+        "201":
+          description: Proposal submitted
+    get:
+      tags:
+        - Projects
+      summary: List proposals for a project
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Project proposals
+  /projects/{id}/proposals/{proposalId}:
+    patch:
+      tags:
+        - Projects
+      summary: Accept or reject a project proposal
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: proposalId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - ACCEPTED
+                    - REJECTED
+              required:
+                - status
+      responses:
+        "200":
+          description: Proposal decision updated
+
+  # ==========================================
+  # ADMIN
+  # ==========================================
+
+  /admin/dashboard:
+    get:
+      tags:
+        - Admin
+      summary: Get admin dashboard statistics
+      responses:
+        "200":
+          description: Dashboard statistics
+        "401":
+          description: Authentication required
+        "403":
+          description: Admin access required
+
+  /admin/jobs/pending:
+    get:
+      tags:
+        - Admin
+      summary: Get pending jobs for moderation
+      responses:
+        "200":
+          description: Pending jobs list
+
+  /admin/jobs/{id}/review:
+    patch:
+      tags:
+        - Admin
+      summary: Approve or reject a job
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReviewRequest"
+      responses:
+        "200":
+          description: Job reviewed
+        "404":
+          description: Pending job not found
+        "409":
+          description: Job has already been reviewed
+
+  /admin/projects/pending:
+    get:
+      tags:
+        - Admin
+      summary: Get pending projects for moderation
+      responses:
+        "200":
+          description: Pending projects list
+
+  /admin/projects/{id}/review:
+    patch:
+      tags:
+        - Admin
+      summary: Approve or reject a project
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReviewRequest"
+      responses:
+        "200":
+          description: Project reviewed
+        "404":
+          description: Pending project not found
+        "409":
+          description: Project has already been reviewed
+
+  /admin/users:
+    get:
+      tags:
+        - Admin
+      summary: Get users with filters and pagination
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [ADMIN, CLIENT, EMPLOYEE]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE, SUSPENDED, DELETED]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated users list
+
+  /admin/users/{id}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Activate or suspend a user account
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserStatusRequest"
+      responses:
+        "200":
+          description: User status updated
+        "400":
+          description: Invalid status change
+        "404":
+          description: User not found
+
+  /admin/reports:
+    get:
+      tags:
+        - Admin
+      summary: Get content reports
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, REVIEWING, RESOLVED, DISMISSED]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated content reports
+
+  /admin/reports/{id}/review:
+    patch:
+      tags:
+        - Admin
+      summary: Review a content report
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReportReviewRequest"
+      responses:
+        "200":
+          description: Report review updated
+        "400":
+          description: Report is already closed
+        "404":
+          description: Report not found
+        "409":
+          description: Report has already been reviewed
+
+  /admin/audit-logs:
+    get:
+      tags:
+        - Admin
+      summary: Get admin audit logs
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated admin audit logs
+
+  # ==========================================
+  # SKILLS / SERVICES
+  # ==========================================
+
+  /skills:
+    get:
+      tags:
+        - Skills
+      summary: Browse skill services
+      security: []
+      responses:
+        "200":
+          description: Skill services list
+
+    post:
+      tags:
+        - Skills
+      summary: Create a skill service
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillRequest"
+      responses:
+        "201":
+          description: Skill service created
+
+  /skills/{id}:
+    get:
+      tags:
+        - Skills
+      summary: Get skill service details
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Skill service details
+
+    patch:
+      tags:
+        - Skills
+      summary: Update skill service
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Skill service updated
+
+    delete:
+      tags:
+        - Skills
+      summary: Delete skill service
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Skill service deleted
+
+  # ==========================================
+  # CV BUILDER
+  # ==========================================
+
+  /cvs:
+    post:
+      tags:
+        - CVs
+      summary: Create a new CV
+      description: Create a CV for the authenticated employee.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - template
+                - content
+              properties:
+                title:
+                  type: string
+                  example: My Professional CV
+                template:
+                  type: string
+                  enum:
+                    - MODERN_PROFESSIONAL
+                    - CREATIVE
+                    - ATS_FRIENDLY
+                    - EXECUTIVE
+                    - FRESH_GRADUATE
+                    - ELEGANT
+                content:
+                  type: object
+                  example:
+                    personalInfo:
+                      fullName: Test User
+                      email: test@example.com
+                      phone: "+8801712345678"
+                    education: []
+                    experience: []
+                    skills:
+                      - JavaScript
+                      - React
+                    projects: []
+                    certifications: []
+      responses:
+        "201":
+          description: CV created successfully
+        "400":
+          description: Invalid CV data
+        "401":
+          description: Authentication required
+
+    get:
+      tags:
+        - CVs
+      summary: Get my CVs
+      responses:
+        "200":
+          description: Employee CV list
+        "401":
+          description: Authentication required
+
+  /cvs/{id}:
+    get:
+      tags:
+        - CVs
+      summary: Get CV details
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: CV details
+        "404":
+          description: CV not found
+
+    patch:
+      tags:
+        - CVs
+      summary: Update CV
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                template:
+                  type: string
+                  enum:
+                    - MODERN_PROFESSIONAL
+                    - CREATIVE
+                    - ATS_FRIENDLY
+                    - EXECUTIVE
+                    - FRESH_GRADUATE
+                    - ELEGANT
+                content:
+                  type: object
+      responses:
+        "200":
+          description: CV updated successfully
+        "404":
+          description: CV not found
+
+    delete:
+      tags:
+        - CVs
+      summary: Delete CV
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: CV deleted successfully
+        "404":
+          description: CV not found
+
+  # ==========================================
+  # HIRE REQUESTS
+  # ==========================================
+
+  /hire-requests:
+    post:
+      tags:
+        - Hire Requests
+      summary: Send hire request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HireRequest"
+      responses:
+        "201":
+          description: Hire request sent
+
+  /hire-requests/mine:
+    get:
+      tags:
+        - Hire Requests
+      summary: Get my hire requests
+      responses:
+        "200":
+          description: Hire requests list
+
+  /hire-requests/{id}/respond:
+    patch:
+      tags:
+        - Hire Requests
+      summary: Accept or reject hire request
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  enum:
+                    - ACCEPTED
+                    - REJECTED
+              required:
+                - decision
+      responses:
+        "200":
+          description: Hire request updated
+
+  # ==========================================
+  # NOTIFICATIONS
+  # ==========================================
+
+  /notifications:
+    get:
+      tags:
+        - Notifications
+      summary: Get my notifications
+      responses:
+        "200":
+          description: Notifications list
+
+  /notifications/{id}/read:
+    patch:
+      tags:
+        - Notifications
+      summary: Mark notification as read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Notification marked as read
+
+  # ==========================================
+  # MESSAGING
+  # ==========================================
+
+  /conversations:
+    get:
+      tags:
+        - Messaging
+      summary: Get my conversations
+      responses:
+        "200":
+          description: Conversation list
+
+  /conversations/{id}/messages:
+    get:
+      tags:
+        - Messaging
+      summary: Get conversation messages
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Messages list
+
+    post:
+      tags:
+        - Messaging
+      summary: Send message
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+              required:
+                - body
+      responses:
+        "201":
+          description: Message sent
+
+# ==========================================
+# COMPONENTS
+# ==========================================
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    # ========================================
+    # COMMON
+    # ========================================
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+
+    AdminReviewRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REJECT]
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+        - decision
+
+    AdminUserStatusRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED]
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 1000
+      required:
+        - status
+        - reason
+
+    AdminReportReviewRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [REVIEWING, RESOLVED, DISMISSED]
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 1000
+      required:
+        - status
+        - reason
+
+    # ========================================
+    # AUTH
+    # ========================================
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Milon Sarker
+        email:
+          type: string
+          format: email
+          example: milon@example.com
+        phone:
+          type: string
+          description: Bangladesh mobile number
+          example: "+8801712345678"
+        role:
+          type: string
+          description: Public registration supports CLIENT and EMPLOYEE. ADMIN accounts must be created securely by an administrator.
+          enum:
+            - CLIENT
+            - EMPLOYEE
+          example: EMPLOYEE
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          example: StrongPass123
+      required:
+        - name
+        - email
+        - phone
+        - role
+        - password
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          example: milon@example.com
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 72
+          example: StrongPass123
+      required:
+        - email
+        - password
+
+    RequestOtpRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        phone:
+          type: string
+          example: "+8801712345678"
+      required:
+        - phone
+
+    VerifyOtpRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        phone:
+          type: string
+          example: "+8801712345678"
+        code:
+          type: string
+          pattern: '^\d{6}$'
+          example: "123456"
+      required:
+        - phone
+        - code
+
+    RefreshTokenRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        refreshToken:
+          type: string
+          minLength: 32
+          example: your_refresh_token_here
+      required:
+        - refreshToken
+
+    # ========================================
+    # PROFILE
+    # ========================================
+
+    ProfileRequest:
+      type: object
+      properties:
+        headline:
+          type: string
+        summary:
+          type: string
+        district:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+
+    # ========================================
+    # JOBS
+    # ========================================
+
+    JobRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        district:
+          type: string
+        employmentType:
+          type: string
+        salaryMin:
+          type: number
+        salaryMax:
+          type: number
+      required:
+        - title
+        - description
+
+    # ========================================
+    # PROJECTS
+    # ========================================
+
+    ProjectRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        budget:
+          type: number
+        deadline:
+          type: string
+          format: date
+      required:
+        - title
+        - description
+
+    # ========================================
+    # SKILLS / SERVICES
+    # ========================================
+
+    SkillRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          example: Professional Web Development
+        category:
+          type: string
+          example: Web Development
+        description:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        hourlyRate:
+          type: number
+          example: 500
+        currency:
+          type: string
+          example: BDT
+      required:
+        - title
+        - description
+        - skills
+
+    # ========================================
+    # HIRE REQUESTS
+    # ========================================
+
+    HireRequest:
+      type: object
+      properties:
+        skillServiceId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        budget:
+          type: number
+        deadline:
+          type: string
+          format: date
+      required:
+        - skillServiceId
+        - title
+        - description

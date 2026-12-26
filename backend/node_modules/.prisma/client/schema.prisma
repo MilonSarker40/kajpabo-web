@@ -1,0 +1,876 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserRole {
+  ADMIN
+  CLIENT
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  REJECTED
+  CLOSED
+  EXPIRED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  REMOTE
+  FREELANCE
+}
+
+enum JobEmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+  TEMPORARY
+}
+
+enum JobWorkMode {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWING
+  SHORTLISTED
+  INTERVIEW
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ProjectStatus {
+  DRAFT
+  PENDING
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum SkillServiceStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+}
+
+enum ServicePricingType {
+  HOURLY
+  FIXED
+  NEGOTIABLE
+}
+
+enum ServiceWorkMode {
+  REMOTE
+  ONSITE
+  HYBRID
+}
+
+enum HireRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum OtpPurpose {
+  REGISTER
+  PASSWORD_RESET
+}
+
+enum NotificationType {
+  HIRE_REQUEST
+  HIRE_ACCEPTED
+  HIRE_REJECTED
+  NEW_MESSAGE
+  APPLICATION_UPDATE
+  JOB_UPDATE
+  SERVICE_UPDATE
+  PROJECT_UPDATE
+  SYSTEM
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportTargetType {
+  USER
+  JOB
+  PROJECT
+  SKILL_SERVICE
+  MESSAGE
+}
+
+enum CVTemplate {
+  MODERN_PROFESSIONAL
+  CREATIVE
+  ATS_FRIENDLY
+  EXECUTIVE
+  FRESH_GRADUATE
+  ELEGANT
+}
+
+// ==========================================
+// USER
+// ==========================================
+
+model User {
+  id            String     @id @default(uuid())
+  name          String
+  phone         String     @unique
+  email         String     @unique
+  password      String
+  role          UserRole
+  status        UserStatus @default(ACTIVE)
+  phoneVerified Boolean    @default(false)
+  emailVerified Boolean    @default(false)
+  avatarUrl     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile       Profile?
+  company       Company[]
+  refreshTokens RefreshToken[]
+  otpChallenges OtpChallenge[]
+
+  jobs         Job[]         @relation("ClientJobs")
+  applications Application[] @relation("EmployeeApplications")
+
+  // Application Drafts
+  applicationDrafts ApplicationDraft[]
+
+  projects  Project[]  @relation("ClientProjects")
+  proposals Proposal[] @relation("EmployeeProposals")
+
+  skillServices SkillService[]
+
+  sentHireRequests     HireRequest[] @relation("HireSender")
+  receivedHireRequests HireRequest[] @relation("HireReceiver")
+
+  notifications Notification[]
+
+  conversationParticipants ConversationParticipant[]
+  sentMessages             Message[]                 @relation("MessageSender")
+
+  adminAuditLogs AdminAuditLog[] @relation("AuditAdmin")
+
+  submittedReports ContentReport[] @relation("ReportReporter")
+  reviewedReports  ContentReport[] @relation("ReportReviewer")
+
+  savedJobs                SavedJob[]
+  resumes                  Resume[]
+  cvs                      CV[]
+  // Application-only Resume Uploads
+  applicationResumeUploads ApplicationResumeUpload[]
+
+  @@index([role, status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// ==========================================
+// EMPLOYEE PROFILE
+// ==========================================
+
+model Profile {
+  id               String    @id @default(uuid())
+  userId           String    @unique
+  headline         String?
+  summary          String?   @db.Text
+  dateOfBirth      DateTime?
+  district         String?
+  address          String?
+  skills           String[]  @default([])
+  education        Json?
+  experience       Json?
+  completedSteps   Int       @default(0)
+  profileCompleted Boolean   @default(false)
+  draftData        Json?
+  portfolioUrl     String?
+  availability     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([district])
+  @@map("profiles")
+}
+
+// ==========================================
+// CLIENT COMPANY
+// ==========================================
+
+model Company {
+  id          String  @id @default(uuid())
+  userId      String
+  name        String
+  slug        String  @unique
+  description String? @db.Text
+  website     String?
+  logoUrl     String?
+  industry    String?
+  size        String?
+  address     String?
+  district    String?
+  verified    Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  jobs Job[]
+
+  @@index([userId])
+  @@index([name])
+  @@map("companies")
+}
+
+// ==========================================
+// OTP CHALLENGES
+// ==========================================
+
+model OtpChallenge {
+  id         String     @id @default(uuid())
+  userId     String?
+  phone      String
+  purpose    OtpPurpose
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int        @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phone, purpose, createdAt])
+  @@index([expiresAt])
+  @@map("otp_challenges")
+}
+
+// ==========================================
+// REFRESH TOKENS
+// ==========================================
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ==========================================
+// JOB CATEGORIES
+// ==========================================
+
+model JobCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs Job[]
+
+  @@map("job_categories")
+}
+
+// ==========================================
+// JOBS
+// ==========================================
+
+model Job {
+  id         String  @id @default(uuid())
+  clientId   String
+  companyId  String?
+  categoryId String?
+
+  title       String
+  slug        String @unique
+  description String @db.Text
+
+  district       String?
+  employmentType EmploymentType
+
+  // Multiple employment types and workplace mode
+  employmentTypes JobEmploymentType[] @default([])
+  workMode        JobWorkMode?
+
+  // Education & Experience (Multiple Entries)
+  education  Json?
+  experience Json?
+
+  salaryMin      Decimal? @db.Decimal(12, 2)
+  salaryMax      Decimal? @db.Decimal(12, 2)
+  salaryCurrency String   @default("BDT")
+
+  vacancies Int @default(1)
+
+  skills       String[] @default([])
+  requirements String[] @default([])
+  benefits     String[] @default([])
+
+  // Job Posting Progress
+  completedSteps Int @default(4)
+
+  status          JobStatus @default(DRAFT)
+  rejectionReason String?
+
+  applicationDeadline DateTime?
+  publishedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client User @relation("ClientJobs", fields: [clientId], references: [id], onDelete: Cascade)
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  category JobCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  applications      Application[]
+  applicationDrafts ApplicationDraft[]
+  savedBy           SavedJob[]
+
+  @@index([clientId])
+  @@index([companyId])
+  @@index([status, createdAt])
+  @@index([categoryId, district, employmentType])
+  @@index([employmentTypes], type: Gin)
+  @@index([workMode, district])
+  @@map("jobs")
+}
+
+// ==========================================
+// JOB APPLICATIONS
+// ==========================================
+
+model Application {
+  id          String  @id @default(uuid())
+  jobId       String
+  employeeId  String
+  coverLetter String? @db.Text
+  resumeUrl   String?
+
+  status     ApplicationStatus @default(PENDING)
+  clientNote String?           @db.Text
+
+  appliedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  employee User @relation("EmployeeApplications", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  // One client-authored rating/review per application.
+  review EmployeeReview?
+
+  @@unique([jobId, employeeId])
+  @@index([employeeId])
+  @@index([jobId, status])
+  @@map("applications")
+}
+
+// ==========================================
+// EMPLOYEE RATINGS & REVIEWS
+//
+// Reviewer: application.job.client
+// Reviewed employee: application.employee
+//
+// The service must verify an active CLIENT owns the job and the
+// application is ACCEPTED before permitting creation or updates.
+// A rating is required; the written review is optional.
+// ==========================================
+
+model EmployeeReview {
+  id            String @id @default(uuid())
+  applicationId String @unique
+
+  rating  Int
+  comment String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@map("employee_reviews")
+}
+
+// ==========================================
+// APPLICATION DRAFTS
+// ==========================================
+
+model ApplicationDraft {
+  id         String @id @default(uuid())
+  jobId      String
+  employeeId String
+
+  formData Json @default("{}")
+
+  currentStep Int @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  job      Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employee User @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, employeeId])
+  @@index([employeeId, updatedAt])
+  @@index([jobId])
+  @@map("application_drafts")
+}
+
+// ==========================================
+// APPLICATION-ONLY RESUME UPLOADS
+// ==========================================
+
+model ApplicationResumeUpload {
+  id      String @id @default(uuid())
+  userId  String
+  title   String
+  fileUrl String
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("application_resume_uploads")
+}
+
+// ==========================================
+// SAVED JOBS
+// ==========================================
+
+model SavedJob {
+  id        String   @id @default(uuid())
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, createdAt])
+  @@map("saved_jobs")
+}
+
+// ==========================================
+// FREELANCE PROJECTS
+// ==========================================
+
+model Project {
+  id          String @id @default(uuid())
+  clientId    String
+  title       String
+  description String @db.Text
+
+  category String?
+  skills   String[] @default([])
+
+  budgetMin Decimal? @db.Decimal(12, 2)
+  budgetMax Decimal? @db.Decimal(12, 2)
+  currency  String   @default("BDT")
+
+  deadline        DateTime?
+  status          ProjectStatus @default(DRAFT)
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client User @relation("ClientProjects", fields: [clientId], references: [id], onDelete: Cascade)
+
+  proposals Proposal[]
+
+  @@index([clientId])
+  @@index([status, category])
+  @@map("projects")
+}
+
+// ==========================================
+// PROJECT PROPOSALS
+// ==========================================
+
+model Proposal {
+  id             String  @id @default(uuid())
+  projectId      String
+  employeeId     String
+  coverLetter    String  @db.Text
+  proposedBudget Decimal @db.Decimal(12, 2)
+  deliveryDays   Int
+
+  status ProposalStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  employee User @relation("EmployeeProposals", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, employeeId])
+  @@index([employeeId])
+  @@index([projectId, status])
+  @@map("proposals")
+}
+
+// ==========================================
+// SKILL SERVICES MARKETPLACE
+// ==========================================
+
+model SkillService {
+  id     String @id @default(uuid())
+  userId String
+
+  // Basic Information
+  title       String?
+  slug        String? @unique
+  category    String?
+  description String? @db.Text
+
+  // Professional Background
+  skills     String[] @default([])
+  experience Json?
+  education  Json?
+
+  // Pricing
+  hourlyRate Decimal? @db.Decimal(12, 2)
+  fixedPrice Decimal? @db.Decimal(12, 2)
+  currency   String   @default("BDT")
+
+  pricingType  ServicePricingType?
+  isNegotiable Boolean             @default(false)
+
+  // Work Mode and Multiple Locations
+  workMode      ServiceWorkMode?
+  district      String?
+  location      String?
+  workLocations Json?
+
+  // Service Thumbnail
+  coverImageUrl String?
+
+  // Service Information
+  requirements  String[] @default([])
+  deliverables  String[] @default([])
+  includedItems String[] @default([])
+  languages     String[] @default([])
+
+  // Delivery and Availability
+  deliveryDays Int?
+  availability String?
+
+  // Admin Review
+  status          SkillServiceStatus @default(DRAFT)
+  rejectionReason String?
+
+  publishedAt DateTime?
+  pausedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  portfolioItems ServicePortfolio[]
+  hireRequests   HireRequest[]
+
+  // Indexes
+  @@index([userId])
+  @@index([status, category])
+  @@index([workMode, district])
+  @@index([createdAt])
+  @@map("skill_services")
+}
+
+// ==========================================
+// SERVICE PORTFOLIO
+// ==========================================
+
+model ServicePortfolio {
+  id          String  @id @default(uuid())
+  serviceId   String
+  title       String
+  description String? @db.Text
+  projectUrl  String?
+  imageUrl    String?
+
+  createdAt DateTime @default(now())
+
+  service SkillService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId])
+  @@map("service_portfolios")
+}
+
+// ==========================================
+// HIRE REQUESTS
+// ==========================================
+
+model HireRequest {
+  id             String @id @default(uuid())
+  skillServiceId String
+  senderId       String
+  receiverId     String
+
+  title       String
+  description String @db.Text
+
+  budget   Decimal?  @db.Decimal(12, 2)
+  currency String    @default("BDT")
+  deadline DateTime?
+
+  status HireRequestStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  skillService SkillService @relation(fields: [skillServiceId], references: [id], onDelete: Cascade)
+
+  sender User @relation("HireSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  receiver User @relation("HireReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  conversation Conversation?
+
+  @@index([senderId, status])
+  @@index([receiverId, status])
+  @@map("hire_requests")
+}
+
+// ==========================================
+// RESUMES
+// ==========================================
+
+model Resume {
+  id        String  @id @default(uuid())
+  userId    String
+  title     String
+  fileUrl   String
+  isDefault Boolean @default(false)
+  cvId      String? @unique
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cv   CV?  @relation(fields: [cvId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("resumes")
+}
+
+// ==========================================
+// CV BUILDER
+// ==========================================
+
+model CV {
+  id       String     @id @default(uuid())
+  userId   String
+  title    String
+  template CVTemplate
+  content  Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume?
+
+  @@index([userId, updatedAt])
+  @@map("cvs")
+}
+
+// ==========================================
+// NOTIFICATIONS
+// ==========================================
+
+model Notification {
+  id     String           @id @default(uuid())
+  userId String
+  type   NotificationType
+  title  String
+  body   String           @db.Text
+  data   Json?
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+// ==========================================
+// CONVERSATIONS
+// ==========================================
+
+model Conversation {
+  id            String  @id @default(uuid())
+  hireRequestId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  hireRequest HireRequest? @relation(fields: [hireRequestId], references: [id], onDelete: SetNull)
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([updatedAt])
+  @@map("conversations")
+}
+
+// ==========================================
+// CONVERSATION PARTICIPANTS
+// ==========================================
+
+model ConversationParticipant {
+  id             String @id @default(uuid())
+  conversationId String
+  userId         String
+
+  joinedAt DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_participants")
+}
+
+// ==========================================
+// MESSAGES
+// ==========================================
+
+model Message {
+  id             String @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String @db.Text
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  sender User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+// ==========================================
+// CONTENT REPORTS
+// ==========================================
+
+model ContentReport {
+  id          String           @id @default(uuid())
+  reporterId  String
+  reviewerId  String?
+  targetType  ReportTargetType
+  targetId    String
+  reason      String
+  description String?          @db.Text
+
+  status    ReportStatus @default(PENDING)
+  adminNote String?      @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reporter User @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  reviewer User? @relation("ReportReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("content_reports")
+}
+
+// ==========================================
+// ADMIN AUDIT LOGS
+// ==========================================
+
+model AdminAuditLog {
+  id         String  @id @default(uuid())
+  adminId    String
+  action     String
+  entityType String
+  entityId   String?
+  oldData    Json?
+  newData    Json?
+  ipAddress  String?
+
+  createdAt DateTime @default(now())
+
+  admin User @relation("AuditAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([adminId, createdAt])
+  @@index([entityType, entityId])
+  @@map("admin_audit_logs")
+}

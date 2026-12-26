@@ -1,0 +1,40 @@
+import "dotenv/config";
+import { z } from "zod";
+declare const envSchema: z.ZodObject<{
+    NODE_ENV: z.ZodDefault<z.ZodEnum<{
+        development: "development";
+        production: "production";
+        test: "test";
+    }>>;
+    HOST: z.ZodDefault<z.ZodString>;
+    PORT: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    DATABASE_URL: z.ZodString;
+    JWT_ACCESS_SECRET: z.ZodString;
+    JWT_REFRESH_SECRET: z.ZodString;
+    ACCESS_TOKEN_TTL: z.ZodDefault<z.ZodString>;
+    REFRESH_TOKEN_TTL_DAYS: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    FRONTEND_URL: z.ZodString;
+    OTP_TTL_MINUTES: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    OTP_MAX_ATTEMPTS: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    OTP_RESEND_COOLDOWN_SECONDS: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    SMS_PROVIDER: z.ZodDefault<z.ZodString>;
+    SMS_API_KEY: z.ZodDefault<z.ZodString>;
+}, z.core.$strip>;
+export declare const env: {
+    NODE_ENV: "development" | "production" | "test";
+    HOST: string;
+    PORT: number;
+    DATABASE_URL: string;
+    JWT_ACCESS_SECRET: string;
+    JWT_REFRESH_SECRET: string;
+    ACCESS_TOKEN_TTL: string;
+    REFRESH_TOKEN_TTL_DAYS: number;
+    FRONTEND_URL: string;
+    OTP_TTL_MINUTES: number;
+    OTP_MAX_ATTEMPTS: number;
+    OTP_RESEND_COOLDOWN_SECONDS: number;
+    SMS_PROVIDER: string;
+    SMS_API_KEY: string;
+};
+export type Env = z.infer<typeof envSchema>;
+export {};

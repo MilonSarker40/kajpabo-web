@@ -1,5 +1,17 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./prisma";
 
-export const prisma = new PrismaClient({
-  log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
-});
+// ==========================================
+// CONNECT DATABASE
+// ==========================================
+
+export async function connectDatabase(): Promise<void> {
+  await prisma.$connect();
+}
+
+// ==========================================
+// DISCONNECT DATABASE
+// ==========================================
+
+export async function disconnectDatabase(): Promise<void> {
+  await prisma.$disconnect();
+}

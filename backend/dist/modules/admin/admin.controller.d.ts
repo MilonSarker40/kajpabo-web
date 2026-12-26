@@ -1,0 +1,11 @@
+import type { Request, Response } from "express";
+export declare function dashboard(_req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function pendingJobs(_req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function reviewJob(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function pendingProjects(_req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function reviewProject(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function users(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function updateUserStatus(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function reports(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function reviewReport(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function auditLogs(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;

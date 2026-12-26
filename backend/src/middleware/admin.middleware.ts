@@ -1,29 +1,26 @@
 import type { Request, Response, NextFunction } from "express";
 
-type AuthenticatedRequest = Request & {
-  user?: {
-    id: string;
-    role: string;
-  };
-};
-
 export function requireAdmin(
-  req: AuthenticatedRequest,
+  req: Request,
   res: Response,
   next: NextFunction,
-) {
+): void {
+  // Check authentication
   if (!req.user?.id) {
-    return res.status(401).json({
+    res.status(401).json({
       success: false,
       message: "Authentication required",
     });
+    return;
   }
 
+  // Check admin role
   if (req.user.role !== "ADMIN") {
-    return res.status(403).json({
+    res.status(403).json({
       success: false,
       message: "Admin access required",
     });
+    return;
   }
 
   next();

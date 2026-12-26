@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
+
 import { ApiError } from "../../utils/api-error";
+
 import {
   createProjectSchema,
   updateProjectSchema,
@@ -7,7 +9,12 @@ import {
   createProposalSchema,
   updateProposalSchema,
 } from "./project.validation";
+
 import * as projectService from "./project.service";
+
+// ==========================================
+// AUTHENTICATED REQUEST
+// ==========================================
 
 type AuthenticatedRequest = Request & {
   user?: {
@@ -15,6 +22,10 @@ type AuthenticatedRequest = Request & {
     role: string;
   };
 };
+
+// ==========================================
+// AUTHENTICATED USER
+// ==========================================
 
 function requireUser(req: AuthenticatedRequest) {
   if (!req.user?.id) {
@@ -24,8 +35,50 @@ function requireUser(req: AuthenticatedRequest) {
   return req.user;
 }
 
+// ==========================================
+// ROLE VALIDATION
+// ==========================================
+
+function requireRole(req: AuthenticatedRequest, role: "CLIENT" | "EMPLOYEE") {
+  const user = requireUser(req);
+
+  if (user.role !== role) {
+    throw new ApiError(
+      403,
+      `Only ${role.toLowerCase()} accounts can perform this action`,
+    );
+  }
+
+  return user;
+}
+
+// ==========================================
+// ROUTE PARAMETER
+// ==========================================
+
+function getParam(req: Request, key: string): string {
+  const value = req.params[key];
+
+  if (typeof value === "string" && value.trim()) {
+    return value;
+  }
+
+  if (Array.isArray(value) && typeof value[0] === "string") {
+    return value[0];
+  }
+
+  throw new ApiError(400, `Invalid route parameter: ${key}`);
+}
+
+// ==========================================
+// PUBLIC PROJECTS
+// ==========================================
+
+// GET /api/v1/projects
+
 export async function listProjects(req: Request, res: Response) {
   const query = projectSearchSchema.parse(req.query);
+
   const result = await projectService.listOpenProjects(query);
 
   return res.status(200).json({
@@ -35,8 +88,15 @@ export async function listProjects(req: Request, res: Response) {
   });
 }
 
+// ==========================================
+// GET SINGLE PROJECT
+// PUBLIC
+// ==========================================
+
+// GET /api/v1/projects/:id
+
 export async function getProject(req: Request, res: Response) {
-  const project = await projectService.getOpenProject(req.params.id);
+  const project = await projectService.getOpenProject(getParam(req, "id"));
 
   return res.status(200).json({
     success: true,
@@ -45,9 +105,18 @@ export async function getProject(req: Request, res: Response) {
   });
 }
 
+// ==========================================
+// CREATE PROJECT
+// CLIENT ONLY
+// ==========================================
+
+// POST /api/v1/projects
+
 export async function createProject(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
+  const user = requireRole(req as AuthenticatedRequest, "CLIENT");
+
   const input = createProjectSchema.parse(req.body);
+
   const project = await projectService.createProject(user.id, input);
 
   return res.status(201).json({
@@ -57,11 +126,20 @@ export async function createProject(req: Request, res: Response) {
   });
 }
 
+// ==========================================
+// UPDATE PROJECT
+// CLIENT ONLY
+// ==========================================
+
+// PATCH /api/v1/projects/:id
+
 export async function updateProject(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
+  const user = requireRole(req as AuthenticatedRequest, "CLIENT");
+
   const input = updateProjectSchema.parse(req.body);
+
   const project = await projectService.updateProject(
-    req.params.id,
+    getParam(req, "id"),
     user.id,
     input,
   );
@@ -73,9 +151,20 @@ export async function updateProject(req: Request, res: Response) {
   });
 }
 
+// ==========================================
+// SUBMIT PROJECT FOR ADMIN REVIEW
+// CLIENT ONLY
+// ==========================================
+
+// POST /api/v1/projects/:id/submit
+
 export async function submitProject(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
-  const project = await projectService.submitProject(req.params.id, user.id);
+  const user = requireRole(req as AuthenticatedRequest, "CLIENT");
+
+  const project = await projectService.submitProject(
+    getParam(req, "id"),
+    user.id,
+  );
 
   return res.status(200).json({
     success: true,
@@ -84,8 +173,16 @@ export async function submitProject(req: Request, res: Response) {
   });
 }
 
+// ==========================================
+// LIST MY PROJECTS
+// CLIENT ONLY
+// ==========================================
+
+// GET /api/v1/projects/mine/list
+
 export async function listMine(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
+  const user = requireRole(req as AuthenticatedRequest, "CLIENT");
+
   const projects = await projectService.listMyProjects(user.id);
 
   return res.status(200).json({
@@ -95,12 +192,21 @@ export async function listMine(req: Request, res: Response) {
   });
 }
 
+// ==========================================
+// CREATE PROPOSAL
+// EMPLOYEE ONLY
+// ==========================================
+
+// POST /api/v1/projects/:id/proposals
+
 export async function createProposal(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
+  const user = requireRole(req as AuthenticatedRequest, "EMPLOYEE");
+
   const input = createProposalSchema.parse(req.body);
+
   const proposal = await projectService.createProposal(
     user.id,
-    req.params.id,
+    getParam(req, "id"),
     input,
   );
 
@@ -111,16 +217,38 @@ export async function createProposal(req: Request, res: Response) {
   });
 }
 
-export async function listProposals(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
+// ==========================================
+// LIST MY PROPOSALS
+// EMPLOYEE ONLY
+// ==========================================
 
-  if (user.role !== "EMPLOYER") {
-    throw new ApiError(403, "Only project owners can view proposals");
-  }
+// GET /api/v1/projects/mine/proposals
+
+export async function listMyProposals(req: Request, res: Response) {
+  const user = requireRole(req as AuthenticatedRequest, "EMPLOYEE");
+
+  const proposals = await projectService.listMyProposals(user.id);
+
+  return res.status(200).json({
+    success: true,
+    message: "Your proposals fetched successfully",
+    data: proposals,
+  });
+}
+
+// ==========================================
+// LIST PROJECT PROPOSALS
+// CLIENT ONLY
+// ==========================================
+
+// GET /api/v1/projects/:id/proposals
+
+export async function listProposals(req: Request, res: Response) {
+  const user = requireRole(req as AuthenticatedRequest, "CLIENT");
 
   const proposals = await projectService.listProjectProposals(
     user.id,
-    req.params.id,
+    getParam(req, "id"),
   );
 
   return res.status(200).json({
@@ -130,18 +258,22 @@ export async function listProposals(req: Request, res: Response) {
   });
 }
 
-export async function decideProposal(req: Request, res: Response) {
-  const user = requireUser(req as AuthenticatedRequest);
+// ==========================================
+// ACCEPT / REJECT PROPOSAL
+// CLIENT ONLY
+// ==========================================
 
-  if (user.role !== "EMPLOYER") {
-    throw new ApiError(403, "Only project owners can decide proposals");
-  }
+// PATCH /api/v1/projects/:id/proposals/:proposalId
+
+export async function decideProposal(req: Request, res: Response) {
+  const user = requireRole(req as AuthenticatedRequest, "CLIENT");
 
   const input = updateProposalSchema.parse(req.body);
+
   const proposal = await projectService.decideProposal(
     user.id,
-    req.params.id,
-    req.params.proposalId,
+    getParam(req, "id"),
+    getParam(req, "proposalId"),
     input,
   );
 

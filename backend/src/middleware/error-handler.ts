@@ -1,9 +1,10 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
-import { AuthError } from "../modules/auth/auth.service";
+import { ApiError } from "../utils/api-error";
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  // Zod Validation Error
   if (error instanceof ZodError) {
     res.status(400).json({
       success: false,
@@ -16,7 +17,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
 
-  if (error instanceof AuthError) {
+  // Custom API Error
+  if (error instanceof ApiError) {
     res.status(error.statusCode).json({
       success: false,
       message: error.message,
@@ -24,6 +26,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
 
+  // Prisma Duplicate Record Error
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
@@ -35,7 +38,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
 
-  console.error(error);
+  // Internal Server Error
+  console.error("Unhandled application error:", error);
 
   res.status(500).json({
     success: false,

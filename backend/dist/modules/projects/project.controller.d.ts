@@ -1,0 +1,11 @@
+import type { Request, Response } from "express";
+export declare function listProjects(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function getProject(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function createProject(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function updateProject(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function submitProject(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function listMine(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function createProposal(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function listMyProposals(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function listProposals(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
+export declare function decideProposal(req: Request, res: Response): Promise<Response<any, Record<string, any>>>;
